@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SNAKE</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root { --sc: #00b360; }
+  * { margin:0; padding:0; box-sizing:border-box; touch-action:none; }
+
+  body {
+    background:#0a0a0a;
+    color:var(--sc);
+    font-family:'Share Tech Mono',monospace;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden;
+  }
+
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:10;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,136,.015) 2px,rgba(0,255,136,.015) 4px);
+  }
+
+  h1 {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(1.8rem,8vw,3.8rem);
+    letter-spacing:.3em; color:var(--sc);
+    text-shadow:0 0 12px var(--sc),0 0 40px color-mix(in srgb,var(--sc) 30%,transparent);
+    margin-bottom:.2rem;
+    animation:flicker 8s infinite;
+  }
+
+  @keyframes flicker { 0%,95%,97%,100%{opacity:1} 96%{opacity:.7} }
+
+  #hud {
+    display:flex; gap:2rem; margin-bottom:.5rem;
+    font-size:clamp(.6rem,2.5vw,.85rem); letter-spacing:.15em;
+    color:color-mix(in srgb,var(--sc) 55%,#000);
+  }
+  #hud span { color:var(--sc); text-shadow:0 0 8px var(--sc); }
+
+  /* Settings */
+  #settings {
+    display:flex; align-items:center; gap:1rem;
+    margin-bottom:.6rem; flex-wrap:wrap; justify-content:center;
+  }
+  .slabel {
+    font-size:.6rem; letter-spacing:.15em;
+    color:color-mix(in srgb,var(--sc) 45%,#000); text-transform:uppercase;
+  }
+  #color-picker { display:flex; gap:.35rem; }
+  .swatch {
+    width:18px; height:18px; border-radius:50%;
+    border:2px solid transparent; cursor:pointer;
+    transition:transform .15s,border-color .15s;
+  }
+  .swatch.active { border-color:#fff; transform:scale(1.3); }
+  .swatch:hover { transform:scale(1.15); }
+
+  input[type=range] {
+    -webkit-appearance:none; width:80px; height:3px;
+    background:color-mix(in srgb,var(--sc) 20%,#000);
+    border-radius:2px; outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:14px; height:14px;
+    border-radius:50%; background:var(--sc); cursor:pointer;
+    box-shadow:0 0 6px var(--sc);
+  }
+
+  /* Canvas */
+  #canvas-wrap {
+    position:relative;
+    border:1px solid color-mix(in srgb,var(--sc) 20%,transparent);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--sc) 8%,transparent),
+               0 0 28px color-mix(in srgb,var(--sc) 14%,transparent),
+               inset 0 0 28px #00110a;
+  }
+  canvas { display:block; image-rendering:pixelated; }
+
+  /* Overlay */
+  #overlay {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.83); gap:1rem;
+  }
+  #overlay h2 {
+    font-family:'Bebas Neue',sans-serif;
+    font-size:clamp(1.6rem,7vw,2.8rem); letter-spacing:.2em;
+    color:var(--sc); text-shadow:0 0 12px var(--sc);
+  }
+  #overlay p {
+    font-size:clamp(.55rem,2.5vw,.78rem); letter-spacing:.18em;
+    color:color-mix(in srgb,var(--sc) 60%,#000);
+    text-align:center; padding:0 1rem;
+  }
+  #btn {
+    margin-top:.3rem; background:transparent;
+    border:1px solid var(--sc); color:var(--sc);
+    font-family:'Share Tech Mono',monospace;
+    font-size:clamp(.7rem,3vw,.9rem); letter-spacing:.25em;
+    padding:.55rem 2rem; cursor:pointer; text-transform:uppercase;
+    box-shadow:0 0 10px var(--sc); transition:background .2s,color .2s;
+  }
+  #btn:hover,#btn:active { background:var(--sc); color:#000; }
+
+  /* D-pad */
+  #dpad {
+    display:grid;
+    grid-template-areas:'. up .' 'left . right' '. down .';
+    grid-template-columns:1fr 1fr 1fr;
+    gap:6px; margin-top:.75rem;
+  }
+  .db {
+    width:clamp(48px,13vw,60px); height:clamp(48px,13vw,60px);
+    background:color-mix(in srgb,var(--sc) 8%,transparent);
+    border:1px solid color-mix(in srgb,var(--sc) 28%,transparent);
+    color:var(--sc); font-size:1.2rem;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:8px; cursor:pointer; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    transition:background .1s;
+    box-shadow:0 0 8px color-mix(in srgb,var(--sc) 12%,transparent);
+  }
+  .db:active { background:color-mix(in srgb,var(--sc) 25%,transparent); }
+  #du{grid-area:up} #dl{grid-area:left} #dr{grid-area:right} #dd{grid-area:down}
+
+  #hint { margin-top:.4rem; font-size:.6rem; letter-spacing:.15em;
+    color:color-mix(in srgb,var(--sc) 22%,transparent); }
+</style>
+</head>
+<body>
+
+<h1>SNAKE</h1>
+<div id="hud">SCORE:&nbsp;<span id="score">0</span>&nbsp;&nbsp;HI:&nbsp;<span id="hi">0</span></div>
+
+<div id="settings">
+  <span class="slabel">Color</span>
+  <div id="color-picker">
+    <div class="swatch active" data-c="#00b360" style="background:#00b360"></div>
+    <div class="swatch" data-c="#0099cc" style="background:#0099cc"></div>
+    <div class="swatch" data-c="#cc44cc" style="background:#cc44cc"></div>
+    <div class="swatch" data-c="#ccaa00" style="background:#ccaa00"></div>
+    <div class="swatch" data-c="#cc5500" style="background:#cc5500"></div>
+    <div class="swatch" data-c="#cc2222" style="background:#cc2222"></div>
+    <div class="swatch" data-c="#aaaaaa" style="background:#aaaaaa"></div>
+  </div>
+  <span class="slabel">Speed</span>
+  <span class="slabel">🐢</span>
+  <input type="range" id="spd" min="1" max="5" value="3">
+  <span class="slabel">⚡</span>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+  <div id="overlay">
+    <h2 id="ot">SNAKE</h2>
+    <p id="om">SWIPE CANVAS · D-PAD · ARROW KEYS</p>
+    <button id="btn">START GAME</button>
+  </div>
+</div>
+
+<div id="dpad">
+  <button class="db" id="du">▲</button>
+  <button class="db" id="dl">◀</button>
+  <button class="db" id="dr">▶</button>
+  <button class="db" id="dd">▼</button>
+</div>
+<div id="hint">[ P ] PAUSE &nbsp;|&nbsp; SWIPE ON CANVAS TO STEER</div>
+
+<script>
+const COLS=24, ROWS=24;
+const CELL = Math.floor(Math.min(window.innerWidth*.9/COLS, window.innerHeight*.45/ROWS, 22));
+
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+canvas.width=COLS*CELL; canvas.height=ROWS*CELL;
+
+const scoreEl=document.getElementById('score'), hiEl=document.getElementById('hi');
+const overlay=document.getElementById('overlay');
+const ot=document.getElementById('ot'), om=document.getElementById('om');
+const btn=document.getElementById('btn');
+
+let snake,dir,nextDir,food,score,hiScore=0,loop,running=false,paused=false;
+let snakeColor='#00b360';
+const speedMap={1:220,2:170,3:130,4:85,5:50};
+let speedMs=130;
+
+// ---- Color picker ----
+document.querySelectorAll('.swatch').forEach(sw=>{
+  sw.addEventListener('click',()=>{
+    document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('active'));
+    sw.classList.add('active');
+    snakeColor=sw.dataset.c;
+    document.documentElement.style.setProperty('--sc',snakeColor);
+    if(!running||paused) draw();
+  });
+});
+
+// ---- Speed slider ----
+document.getElementById('spd').addEventListener('input',e=>{
+  speedMs=speedMap[e.target.value];
+  if(running&&!paused){ clearInterval(loop); loop=setInterval(step,speedMs); }
+});
+
+// ---- Game logic ----
+function init(){
+  snake=[{x:12,y:12},{x:11,y:12},{x:10,y:12}];
+  dir={x:1,y:0}; nextDir={x:1,y:0};
+  score=0; scoreEl.textContent=0;
+  placeFood();
+}
+
+function placeFood(){
+  let p;
+  do { p={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)}; }
+  while(snake.some(s=>s.x===p.x&&s.y===p.y));
+  food=p;
+}
+
+function step(){
+  dir=nextDir;
+  const head={x:(snake[0].x+dir.x+COLS)%COLS, y:(snake[0].y+dir.y+ROWS)%ROWS};
+  if(snake.some(s=>s.x===head.x&&s.y===head.y)) return endGame();
+  snake.unshift(head);
+  if(head.x===food.x&&head.y===food.y){
+    score++; scoreEl.textContent=score;
+    if(score>hiScore){ hiScore=score; hiEl.textContent=hiScore; }
+    placeFood();
+  } else { snake.pop(); }
+  draw();
+}
+
+// ---- Draw ----
+function hexToHsl(hex){
+  let r=parseInt(hex.slice(1,3),16)/255,
+      g=parseInt(hex.slice(3,5),16)/255,
+      b=parseInt(hex.slice(5,7),16)/255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b);
+  let h,s,l=(max+min)/2;
+  if(max===min){h=s=0;}else{
+    const d=max-min; s=l>.5?d/(2-max-min):d/(max+min);
+    switch(max){
+      case r:h=((g-b)/d+(g<b?6:0))/6;break;
+      case g:h=((b-r)/d+2)/6;break;
+      case b:h=((r-g)/d+4)/6;break;
+    }
+  }
+  return[Math.round(h*360),Math.round(s*100),Math.round(l*100)];
+}
+
+function draw(){
+  if(!food) return;
+  const [sh,ss,sl]=hexToHsl(snakeColor);
+  ctx.fillStyle='#0a0a0a'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // grid dots
+  ctx.fillStyle='#111a13';
+  for(let x=0;x<COLS;x++) for(let y=0;y<ROWS;y++)
+    ctx.fillRect(x*CELL+CELL/2-1,y*CELL+CELL/2-1,2,2);
+
+  // food (complementary hue)
+  const fc=`hsl(${(sh+180)%360},100%,60%)`;
+  ctx.shadowColor=fc; ctx.shadowBlur=14;
+  ctx.fillStyle=fc;
+  ctx.beginPath();
+  ctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, CELL/2-3, 0, Math.PI*2);
+  ctx.fill(); ctx.shadowBlur=0;
+
+  // snake
+  snake.forEach((seg,i)=>{
+    const t=i/snake.length;
+    ctx.shadowColor=snakeColor; ctx.shadowBlur=i===0?16:4;
+    ctx.fillStyle=i===0?snakeColor:`hsl(${sh},${ss}%,${Math.max(sl-t*35,12)}%)`;
+    rr(seg.x*CELL+2, seg.y*CELL+2, CELL-4, CELL-4, 4);
+  });
+
+  // eyes
+  ctx.shadowBlur=0; ctx.fillStyle='#000';
+  const hx=snake[0].x*CELL+CELL/2, hy=snake[0].y*CELL+CELL/2;
+  const ex=dir.y!==0?3:0, ey=dir.x!==0?3:0;
+  ctx.beginPath(); ctx.arc(hx+ex-dir.x*2,hy+ey-dir.y*2,2,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx-ex-dir.x*2,hy-ey-dir.y*2,2,0,Math.PI*2); ctx.fill();
+}
+
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r);
+  ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); ctx.fill();
+}
+
+// ---- Flow ----
+function endGame(){
+  clearInterval(loop); running=false;
+  ot.textContent='GAME OVER'; om.textContent=`SCORE: ${score}`;
+  btn.textContent='PLAY AGAIN'; btn.onclick=startGame;
+  overlay.style.display='flex';
+}
+
+function startGame(){
+  init(); draw();
+  overlay.style.display='none';
+  running=true; paused=false;
+  clearInterval(loop); loop=setInterval(step,speedMs);
+  btn.onclick=startGame;
+}
+
+function togglePause(){
+  if(!running) return;
+  paused=!paused;
+  if(paused){
+    clearInterval(loop);
+    ot.textContent='PAUSED'; om.textContent='TAP RESUME OR PRESS P';
+    btn.textContent='RESUME'; btn.onclick=togglePause;
+    overlay.style.display='flex';
+  } else {
+    overlay.style.display='none';
+    loop=setInterval(step,speedMs);
+    btn.onclick=startGame;
+  }
+}
+
+btn.addEventListener('click',startGame);
+
+// ---- Keyboard ----
+const DIRS={
+  ArrowUp:{x:0,y:-1},w:{x:0,y:-1},W:{x:0,y:-1},
+  ArrowDown:{x:0,y:1},s:{x:0,y:1},S:{x:0,y:1},
+  ArrowLeft:{x:-1,y:0},a:{x:-1,y:0},A:{x:-1,y:0},
+  ArrowRight:{x:1,y:0},d:{x:1,y:0},D:{x:1,y:0},
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='p'||e.key==='P'){togglePause();return;}
+  const nd=DIRS[e.key];
+  if(nd&&running&&!(nd.x===-dir.x&&nd.y===-dir.y)){nextDir=nd;e.preventDefault();}
+});
+
+// ---- D-pad ----
+function dpad(dx,dy){
+  if(!running) return;
+  const nd={x:dx,y:dy};
+  if(!(nd.x===-dir.x&&nd.y===-dir.y)) nextDir=nd;
+}
+[['du',0,-1],['dd',0,1],['dl',-1,0],['dr',1,0]].forEach(([id,dx,dy])=>{
+  const el=document.getElementById(id);
+  el.addEventListener('touchstart',e=>{e.preventDefault();dpad(dx,dy);},{passive:false});
+  el.addEventListener('click',()=>dpad(dx,dy));
+});
+
+// ---- Swipe on canvas ----
+let tx=0,ty=0;
+canvas.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;e.preventDefault();},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  if(!running) return;
+  const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)<10&&Math.abs(dy)<10) return;
+  const nd=Math.abs(dx)>Math.abs(dy)?(dx>0?{x:1,y:0}:{x:-1,y:0}):(dy>0?{x:0,y:1}:{x:0,y:-1});
+  if(!(nd.x===-dir.x&&nd.y===-dir.y)) nextDir=nd;
+  e.preventDefault();
+},{passive:false});
+
+// initial blank draw
+ctx.fillStyle='#0a0a0a'; ctx.fillRect(0,0,canvas.width,canvas.height);
+</script>
+</body>
+</html>
